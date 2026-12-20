@@ -1,5 +1,3 @@
 # SIGNALKEY — Python analysis server dependencies
-# DDC onset model + weights are bundled in server/ddc_onset (no separate download).
+# DDC onset inference is pure NumPy (model weights bundled as .npy). No torch needed.
 numpy>=1.24
-scipy>=1.10
-torch>=2.0

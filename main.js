@@ -14,10 +14,15 @@ const URL = `http://127.0.0.1:${PORT}/`;
 
 // Candidate Python interpreters with torch/numpy installed. The DDC model and
 // weights are bundled in server/ddc_onset, so no external package is needed.
+function bundledBin() {
+  return path.join(process.resourcesPath || '', 'runtime', 'bin');
+}
+
 function findPython() {
   const appdata = process.env.APPDATA || path.join(process.env.USERPROFILE || '', 'AppData', 'Roaming');
   const candidates = [
     process.env.PULSE_PYTHON,
+    path.join(bundledBin(), 'python.exe'), // self-contained runtime
     path.join(process.resourcesPath || '', 'python', 'python.exe'),
     // Common RPE / VibePhi runtime location (auto-detected, no hardcoded user).
     appdata && path.join(appdata, 'rpe-next-desktop', 'audio-onsets', 'runtime', 'Scripts', 'python.exe'),
@@ -52,7 +57,9 @@ function startServer() {
   // app name and had caused a silent split into an empty data directory).
   const dataDir = path.join(app.getPath('appData'), 'pulseforge-data');
   fs.mkdirSync(dataDir, { recursive: true });
-  const env = { ...process.env, PULSE_PORT: PORT, PULSE_DATA: dataDir };
+  // Add bundled runtime/bin to PATH so ffmpeg/ffprobe are found without install.
+  const env = { ...process.env, PULSE_PORT: PORT, PULSE_DATA: dataDir,
+    PATH: bundledBin() + path.delimiter + (process.env.PATH || '') };
   serverProc = spawn(py, [script], { env, stdio: ['ignore', 'pipe', 'pipe'] });
   serverProc.stdout.on('data', (d) => process.stdout.write(`[server] ${d}`));
   serverProc.stderr.on('data', (d) => process.stderr.write(`[server:err] ${d}`));

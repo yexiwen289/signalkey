@@ -6,7 +6,20 @@
   "scripts": {
     "start": "electron .",
     "serve": "python server/server.py",
-    "pack": "cross-env ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/ electron-packager . SIGNALKEY --platform=win32 --arch=x64 --out=dist --overwrite --no-asar --ignore=node_modules/electron-builder --ignore=node_modules/app-builder-lib --ignore=node_modules/builder-util --ignore=dist --ignore=data --ignore=package-lock.json"
+    "pack": "cross-env ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/ electron-packager . SIGNALKEY --platform=win32 --arch=x64 --out=dist --overwrite --no-asar --ignore=node_modules/electron-builder --ignore=node_modules/app-builder-lib --ignore=node_modules/builder-util --ignore=dist --ignore=data --ignore=package-lock.json",
+    "installer": "electron-builder --win --x64 --config.electronDist=node_modules/electron/dist --config.electronVersion=33.4.11"
+  },
+  "build": {
+    "appId": "com.signalkey.rhythm",
+    "productName": "SIGNALKEY",
+    "directories": { "output": "dist/installer" },
+    "files": ["main.js", "server/**/*", "web/**/*"],
+    "asarUnpack": ["server/**/*"],
+    "extraResources": [
+      { "from": "staging/runtime", "to": "runtime", "filter": ["**/*"] }
+    ],
+    "win": { "target": "nsis", "artifactName": "SIGNALKEY-${version}-Setup.${ext}" },
+    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true, "createDesktopShortcut": true, "createStartMenuShortcut": true }
   },
   "devDependencies": {
     "cross-env": "^10.1.0",

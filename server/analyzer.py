@@ -11,21 +11,14 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
-import torch
 
-from ddc_onset import (
-    Difficulty,
-    PlacementCNN,
-    SpectrogramExtractor,
-    SpectrogramNormalizer,
-    SAMPLE_RATE,
-    FRAME_RATE,
-)
+from ddc_onset import Difficulty, SAMPLE_RATE, FRAME_RATE
 from ddc_onset.constants import DIFFICULTY_TO_THRESHOLD
 from ddc_onset.util import find_peaks, threshold_peaks
+# Pure-NumPy DDC inference — no torch dependency; weights shipped as .npy.
+from ddc_numpy import onset_salience as _numpy_salience
 
 _MODELS: tuple | None = None
-torch.set_num_threads(max(1, min(8, __import__("os").cpu_count() or 1)))
 
 
 def decode_audio(path: str | Path, target_sr: int = SAMPLE_RATE) -> np.ndarray:
@@ -44,25 +37,9 @@ def decode_audio(path: str | Path, target_sr: int = SAMPLE_RATE) -> np.ndarray:
     return audio
 
 
-def _models() -> tuple:
-    global _MODELS
-    if _MODELS is None:
-        extract = SpectrogramExtractor().eval()
-        normalize = SpectrogramNormalizer().eval()
-        place = PlacementCNN().eval()
-        _MODELS = (extract, normalize, place)
-    return _MODELS
-
-
 def onset_salience(audio: np.ndarray, frame_chunk_size: int = 4096) -> np.ndarray:
-    """Chunked DDC inference. Returns 100Hz salience, len ~= duration*100."""
-    extract, normalize, place = _models()
-    with torch.no_grad():
-        wave = torch.from_numpy(audio.astype(np.float32)).view(1, -1)
-        difficulty = torch.tensor([Difficulty.CHALLENGE.value], dtype=torch.int64)
-        spec = extract(wave, frame_chunk_size=frame_chunk_size)
-        out = place(normalize(spec[0]), difficulty)[0]
-        return out.cpu().numpy().astype(np.float32)
+    """Chunked DDC inference via pure NumPy. Returns 100Hz salience."""
+    return _numpy_salience(audio, frame_chunk_size=frame_chunk_size)
 
 
 def _band(audio: np.ndarray, frame: int, sr: int = SAMPLE_RATE) -> str:

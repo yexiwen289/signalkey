@@ -1,11 +1,16 @@
 from typing import Optional
 
 import numpy as np
-import torch
 
-from .spectral import SpectrogramExtractor
-from .cnn import SpectrogramNormalizer, PlacementCNN
 from .constants import SAMPLE_RATE, Difficulty
+# Torch-backed reference path is optional; find_peaks/threshold_peaks are pure numpy.
+try:
+    import torch
+    from .spectral import SpectrogramExtractor
+    from .cnn import SpectrogramNormalizer, PlacementCNN
+except ImportError:
+    torch = None
+    SpectrogramExtractor = SpectrogramNormalizer = PlacementCNN = None
 
 _MODULE_SINGLETONS = None
 
@@ -13,7 +18,7 @@ _MODULE_SINGLETONS = None
 def compute_onset_salience(
     audio: np.ndarray,
     sr: int,
-    device: Optional[torch.device] = None,
+    device: Optional["torch.device"] = None,
     difficulty=Difficulty.CHALLENGE,
 ):
     """Computes onset salience function from audio.
@@ -67,15 +72,13 @@ def compute_onset_salience(
 
 
 def find_peaks(onset_salience: np.ndarray):
-    """Finds peaks in onset salience function."""
-    try:
-        from scipy.signal import argrelextrema
-    except ImportError:
-        raise Exception(
-            "Scipy required for finding peaks. Please install scipy with `pip install scipy`."
-        )
+    """Finds peaks in onset salience function (pure NumPy, no scipy)."""
     onset_salience_smoothed = np.convolve(onset_salience, np.hamming(5), "same")
-    peaks = argrelextrema(onset_salience_smoothed, np.greater_equal, order=1)[0]
+    # Equivalent to scipy argrelextrema(..., greater_equal, order=1)
+    left = onset_salience_smoothed[:-2]
+    mid = onset_salience_smoothed[1:-1]
+    right = onset_salience_smoothed[2:]
+    peaks = np.where((mid >= left) & (mid >= right))[0] + 1
     return peaks
 
 
