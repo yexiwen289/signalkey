@@ -847,28 +847,32 @@
       return;
     }
 
-    // Single tier: any hit inside the window is Perfect.
     const off = now - target.seconds;
     collectCalibration(off); // learn remaining bias from the player's first hits
 
-    // CHORD: any two distinct keys together settle the whole group (max 5 notes
-    // shown visually, but only two fingers required — keeps dense charts playable).
+    // CHORD sweep: when the nearest note is a chord, the first key arms and the
+    // second key clears EVERY pending note in the window (all chords at once).
+    // Plain single notes are judged immediately by a single key.
     if (target.chord) {
-      const cid = target.chord;
-      if (!state.chordPress.has(cid)) state.chordPress.set(cid, new Set());
-      const pressed = state.chordPress.get(cid);
-      pressed.add(code);
-      if (pressed.size >= 2) {
-        const members = state.notes.filter((n) => n.chord === cid && n.state === 'pending');
-        // Split the particle budget evenly so every note in the group flashes.
-        const budget = Math.max(6, Math.floor(90 / Math.max(1, members.length)));
-        for (const m of members) registerHit(m, 'perfect', code, now, budget);
-        // A bright bond flash across the whole group makes the chord read as one hit.
-        spawnChordFlash(cid, now);
-        state.chordPress.delete(cid);
+      let armed = state.chordPress.get('__sweep');
+      if (!armed) { armed = new Set(); state.chordPress.set('__sweep', armed); }
+      armed.add(code);
+      if (armed.size >= 2) {
+        const hits = state.notes.filter(
+          (n) => n.state === 'pending' && Math.abs(now - n.seconds) <= d.good
+        );
+        const budget = Math.max(6, Math.floor(90 / Math.max(1, hits.length)));
+        const cids = new Set();
+        for (const n of hits) {
+          registerHit(n, 'perfect', code, now, budget);
+          if (n.chord) cids.add(n.chord);
+        }
+        for (const cid of cids) spawnChordFlash(cid, now);
+        state.chordPress.clear();
       }
       return;
     }
+    state.chordPress.clear(); // plain hit resets any stale arm
     registerHit(target, 'perfect', code, now);
   }
 
