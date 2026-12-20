@@ -261,7 +261,7 @@
     el.textContent =
       `难度 ${cfg.num} · 音符 ${state.notes.length} · ${nps.toFixed(2)} notes/s\n` +
       `TAP ${types.tap} · 多押音符 ${chords}\n` +
-      `最大多押 ${maxChord}键(N键=N指) · 判定窗 ±${Math.round(cfg.perfect * 1000)}ms · 一致性 ${verdict}`;
+      `最大多押 ${maxChord}键(双指判定) · 判定窗 ±${Math.round(cfg.perfect * 1000)}ms · 一致性 ${verdict}`;
   }
 
   // ---------- netease (optional local module) ----------
@@ -826,13 +826,14 @@
     const off = now - target.seconds;
     collectCalibration(off); // learn remaining bias from the player's first hits
 
-    // CHORD: N keys = N fingers. Need `chordSize` distinct keys pressed together.
+    // CHORD: any two distinct keys together settle the whole group (max 5 notes
+    // shown visually, but only two fingers required — keeps dense charts playable).
     if (target.chord) {
       const cid = target.chord;
       if (!state.chordPress.has(cid)) state.chordPress.set(cid, new Set());
       const pressed = state.chordPress.get(cid);
       pressed.add(code);
-      if (pressed.size >= (target.chordSize || 2)) {
+      if (pressed.size >= 2) {
         const members = state.notes.filter((n) => n.chord === cid && n.state === 'pending');
         // Split the particle budget evenly so every note in the group flashes.
         const budget = Math.max(6, Math.floor(90 / Math.max(1, members.length)));
