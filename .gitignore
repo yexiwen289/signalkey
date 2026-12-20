@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# Node / Electron
+node_modules/
+dist/
+*.log
+
+# Runtime data (user audio, charts, scores, covers) — never commit
+data/
+
+# Build backups from repackaging
+_old*/
+*.bak
+*.v1.*
+
+# WorkBuddy internals
+.workbuddy/
+
+# OS
+.DS_Store
+Thumbs.db

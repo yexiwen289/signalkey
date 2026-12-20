@@ -1,0 +1,5 @@
+# SIGNALKEY — Python analysis server dependencies
+# DDC onset model + weights are bundled in server/ddc_onset (no separate download).
+numpy>=1.24
+scipy>=1.10
+torch>=2.0

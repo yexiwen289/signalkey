@@ -1,0 +1,17 @@
+{
+  "name": "signalkey",
+  "version": "1.0.0",
+  "description": "SIGNALKEY - trackless keyboard rhythm game with DDC onset charting",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "serve": "python server/server.py",
+    "pack": "cross-env ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/ electron-packager . SIGNALKEY --platform=win32 --arch=x64 --out=dist --overwrite --no-asar --ignore=node_modules/electron-builder --ignore=node_modules/app-builder-lib --ignore=node_modules/builder-util --ignore=dist --ignore=data --ignore=package-lock.json"
+  },
+  "devDependencies": {
+    "cross-env": "^10.1.0",
+    "electron": "^33.0.0",
+    "electron-builder": "^25.1.0",
+    "electron-packager": "^17.1.2"
+  }
+}

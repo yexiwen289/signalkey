@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SIGNALKEY</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <canvas id="stage"></canvas>
+  <div class="scanlines"></div>
+
+  <!-- ================= HUD ================= -->
+  <div id="hud" class="hidden">
+    <div class="hud-top">
+      <div class="hud-block hud-score">
+        <span class="label">SCORE</span>
+        <span id="score" class="value">0</span>
+      </div>
+      <div class="hud-block hud-combo">
+        <span class="label">COMBO</span>
+        <span id="combo" class="value">0</span>
+        <small id="mult">x1.00</small>
+      </div>
+      <div class="hud-block hud-acc">
+        <span class="label">ACCURACY</span>
+        <span id="acc" class="value">100.0%</span>
+      </div>
+    </div>
+    <div class="hud-bottom">
+      <div id="trackLabel" class="track-label"></div>
+      <div id="noteInfo"></div>
+    </div>
+    <div id="progress"><div id="progressFill"></div></div>
+  </div>
+
+  <!-- ================= MENU ================= -->
+  <div id="menu" class="panel">
+    <div class="menu-frame">
+      <header class="masthead">
+        <div class="brand">SK<span>//</span>04</div>
+        <div class="mast-meta">底力 <b id="powerVal">0.00</b> / 18 &nbsp;·&nbsp; TRACK MODULE <b>01</b></div>
+      </header>
+
+      <div class="title-block">
+        <div class="eyebrow"><span class="tick"></span> 无轨键盘音游 / RHYTHM ENGINE</div>
+        <h1>SIGNAL<span>//</span>KEY</h1>
+        <p class="sub">任意键即命中 &nbsp;·&nbsp; 音符随机位置 &nbsp;·&nbsp; 命中于所在处爆开</p>
+      </div>
+
+      <div class="menu-body">
+        <div class="library">
+          <div class="library-head"><span class="tag">TRACK LIBRARY / 已导入谱面</span><span class="lib-actions"><button id="libRefresh" class="lib-refresh" title="刷新谱面库">↻</button><span class="lib-count" id="libCount">0</span></span></div>
+          <div id="libraryList" class="library-list"><div class="lib-empty">尚无导入谱面 · 拖入音频文件开始</div></div>
+        </div>
+        <div id="drop" class="drop">
+          <div class="drop-inner">
+            <div class="drop-glyph" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+            <strong>放入音轨</strong>
+            <span>拖入文件或点击选择 &nbsp;·&nbsp; MP3 / WAV / FLAC / OGG / M4A</span>
+          </div>
+          <div class="drop-corner tl"></div><div class="drop-corner br"></div>
+          <div id="busy" class="busy hidden">
+            <div class="busy-bars"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+            <span id="busyText">DDC 正在提取起音…</span>
+          </div>
+        </div>
+        <input type="file" id="file" accept="audio/*" hidden>
+
+        <div class="netease">
+          <div class="netease-head"><span class="tag">NETEASE / 网易云直连</span><span class="netease-note">仅本地保存 · 版权自负</span></div>
+          <div class="netease-search">
+            <input type="text" id="neteaseQuery" placeholder="搜索曲名 / 歌手 / 关键词" maxlength="80">
+            <button id="neteaseBtn">搜索</button>
+          </div>
+          <div id="neteaseResults" class="netease-results"><div class="ne-empty">输入关键词搜索 · 选择后下载到本机并自动开谱</div></div>
+        </div>
+
+        <div id="track" class="track hidden">
+          <div class="track-head"><span class="tag">LOADED TRACK</span><span class="track-dur" id="trackDur"></span></div>
+          <div class="track-name" id="trackName"></div>
+          <div class="track-meta" id="trackMeta"></div>
+          <div class="legend">
+            <span class="t-tap">TAP</span>
+            <span class="t-skip">低置信跳过</span>
+          </div>
+          <button id="editBtn" class="edit-btn">编辑编排 / ARRANGE</button>
+        </div>
+
+        <div class="history-box">
+          <div class="history-title">历史成绩 / LOCAL RECORDS</div>
+          <pre id="history" class="history-body">尚未载入谱面</pre>
+        </div>
+
+        <div class="settings">
+          <div class="setting">
+            <label>难度</label>
+            <div class="seg" id="difficulty">
+              <button data-v="4">宽松</button>
+              <button data-v="10" class="on">标准</button>
+              <button data-v="16">严格</button>
+            </div>
+          </div>
+          <div class="setting">
+            <label>自定义</label>
+            <input type="number" id="diffCustom" min="1" max="20" step="0.5" value="10" class="diff-input">
+            <button id="diffApply" class="diff-apply">应用</button>
+          </div>
+          <div class="diff-note">任意数字难度（1~20，支持小数）· 真实改变谱面与判定</div>
+          <div id="chartStats" class="chart-stats">选择谱面后显示实际统计</div>
+          <div class="setting">
+            <label>反馈</label>
+            <div class="seg" id="intensity">
+              <button data-v="low">轻</button>
+              <button data-v="mid" class="on">中</button>
+              <button data-v="high">强</button>
+            </div>
+          </div>
+          <div class="setting">
+            <label>判定偏移</label>
+            <input type="range" id="offset" min="-200" max="400" step="5" value="90">
+            <span id="offsetVal" class="offset-val">+90ms</span>
+          </div>
+          <div class="checks">
+            <label class="check"><input type="checkbox" id="blind"> 盲打模式</label>
+            <label class="check"><input type="checkbox" id="autoplay"> AUTO PLAY</label>
+            <label class="check"><input type="checkbox" id="guard" checked> 防糊模式（预告期按键记糊 · 该音符只给 85%）</label>
+          </div>
+        </div>
+
+        <button id="start" class="start" disabled>
+          <span class="start-key">SPACE</span>
+          <span class="start-text">开始演奏</span>
+          <span class="start-arrow">→</span>
+        </button>
+        <div class="hint">ESC 暂停 &nbsp;·&nbsp; R 重开 &nbsp;·&nbsp; 任意键判定</div>
+      </div>
+
+      <footer class="footbar"><span>NO TRACKS · NO KEY BINDINGS · ANY KEY HITS</span><span id="footStat">STANDBY</span></footer>
+    </div>
+  </div>
+
+  <!-- ================= PAUSE ================= -->
+  <div id="pause" class="panel small hidden">
+    <div class="pause-mark">II</div>
+    <h2>已暂停</h2>
+    <p>ESC 继续 &nbsp;·&nbsp; R 重开 &nbsp;·&nbsp; Q 返回</p>
+  </div>
+
+  <!-- ================= RESULT ================= -->
+  <div id="result" class="panel hidden">
+    <div class="result-frame">
+      <header class="result-head">
+        <div class="brand small-brand">RESULT / 演奏结算</div>
+        <div class="result-rule"></div>
+      </header>
+
+      <div class="result-track">
+        <div class="eyebrow"><span class="tick"></span> NOW PLAYING</div>
+        <div id="rTrack" class="result-track-name">—</div>
+        <div id="rTrackMeta" class="result-track-meta"></div>
+        <div class="power-line">玩家底力 <b id="rPower">0.00</b> / 18</div>
+      </div>
+
+      <div class="result-main">
+        <div class="score-col">
+          <div class="score-label">SCORE <span>/ 1,000,000</span></div>
+          <div id="rScore" class="score-value">0</div>
+          <div class="score-bar"><div id="scoreBar" class="score-bar-fill"></div></div>
+          <div class="grade-wrap">
+            <div id="rGrade" class="grade">—</div>
+            <div class="grade-caption">RANK</div>
+          </div>
+        </div>
+        <div class="stat-col">
+          <div class="r-cell"><span>MAX COMBO</span><strong id="rCombo">0</strong></div>
+          <div class="r-cell"><span>ACCURACY</span><strong id="rAcc">0%</strong></div>
+          <div class="r-cell wide"><span>PERFECT / MISS</span><strong id="rCounts">0 / 0</strong></div>
+          <div class="judge-bar" aria-hidden="true">
+            <div id="barPerfect" class="jb-perfect"></div>
+            <div id="barMiss" class="jb-miss"></div>
+          </div>
+          <div class="judge-legend">
+            <span class="lg-p">PERFECT <b id="lgP">0</b></span>
+            <span class="lg-m">MISS <b id="lgM">0</b></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="result-actions">
+        <button id="replay"><kbd>R</kbd> 再来一局</button>
+        <button id="exportT">导出轨迹 JSON</button>
+        <button id="back"><kbd>Q</kbd> 返回菜单</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== note arrangement editor ===== -->
+  <div id="editor" class="editor hidden">
+    <div class="editor-bar">
+      <span class="tag">ARRANGE MODE / 音符编排</span>
+      <span class="editor-hint">拖拽音符改位置 · 双击空白新增 · 右键删除 · 滚轮跳时间</span>
+      <div class="editor-actions">
+        <button id="editSave">保存编排</button>
+        <button id="editReset">重置</button>
+        <button id="editExit">退出</button>
+      </div>
+    </div>
+    <div class="editor-stage">
+      <input type="range" id="editTime" min="0" max="100" step="0.1" value="0">
+      <div class="editor-meta"><span id="editTimeVal">0.0s</span> · <span id="editNoteCount">0</span> notes in view</div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+</div>
+<script src="app.js"></script>
+</body>
+</html>
