@@ -73,6 +73,7 @@
     judged: 0, total: 0, shake: 0, flash: 0, missFlash: 0,
     diff: 10, intensity: 'mid', blind: false, autoplay: false, guard: true,
     edit: { on: false, t: 0, win: 3, drag: null, hover: null, selected: null },
+    noChord: false, // flatten chord groups into equal-count independent notes
     offset: 0.09, // judgement offset (s): compensates audio output latency
     calibSamples: [], calibDone: false, // auto-calibration from the player's first hits
     currentFile: null, objectUrl: null, chartHash: null, coverUrl: null, pendingCover: null, chartData: null,
@@ -179,9 +180,19 @@
       if (n.type === 'tap' && n.confidence >= cfg.chordAt) {
         const extra = Math.floor((n.confidence - cfg.chordAt) / cfg.chordStep);
         const count = clamp(2 + extra, 2, cfg.maxChord);
-        const cid = `c${grouped.length}`;
-        for (let k = 0; k < count; k++) {
-          grouped.push({ ...n, type: 'tap', chord: cid, chordSize: count, chordIndex: k });
+        if (state.noChord) {
+          // Flatten into `count` notes staggered in time so ONE finger can hit
+          // them in sequence. Total count is identical to the chord version;
+          // spacing stays inside the judgement window for fast single-finger chains.
+          const gap = 0.075; // 75ms between flattened notes (single-finger friendly)
+          for (let k = 0; k < count; k++) {
+            grouped.push({ ...n, type: 'tap', seconds: +(n.seconds + k * gap).toFixed(4), flatIndex: k });
+          }
+        } else {
+          const cid = `c${grouped.length}`;
+          for (let k = 0; k < count; k++) {
+            grouped.push({ ...n, type: 'tap', chord: cid, chordSize: count, chordIndex: k });
+          }
         }
       } else {
         grouped.push(n);
@@ -550,6 +561,19 @@
   $('#blind').addEventListener('change', (e) => { state.blind = e.target.checked; });
   $('#autoplay').addEventListener('change', (e) => { state.autoplay = e.target.checked; });
   $('#guard').addEventListener('change', (e) => { state.guard = e.target.checked; });
+  $('#noChord').addEventListener('change', (e) => {
+    state.noChord = e.target.checked;
+    if (state.mode !== 'ready' || !state.analysis || !state.analysis.peaks) return;
+    // Rebuild from raw peaks so the flattening actually applies.
+    const { notes, ripples } = classifyPeaks(state.analysis.peaks, state.diff);
+    state.notes = notes; state.ripples = ripples; state.total = notes.length;
+    const counts = notes.reduce((m, n) => (m[n.type] = (m[n.type] || 0) + 1, m), {});
+    trackMeta.textContent = `${state.analysis.duration.toFixed(1)}s · 起音 ${state.analysis.peakCount} · 有效音符 ${notes.length} · ` +
+      `TAP ${counts.tap || 0} · 涟漪 ${ripples.length}`;
+    $('#noteInfo').textContent = `${curDiff().label} · ${notes.length} notes`;
+    showChartStats();
+    showToast(state.noChord ? '已拆分多押为等量单押 · ' + notes.length + ' 音符' : '已恢复多押 · ' + notes.length + ' 音符');
+  });
   $('#offset').addEventListener('input', (e) => {
     state.offset = +e.target.value / 1000;
     $('#offsetVal').textContent = (e.target.value >= 0 ? '+' : '') + e.target.value + 'ms';
@@ -756,7 +780,8 @@
   function buildNotes(cached, diff) {
     const { notes, ripples } = classifyPeaks((cached.analysis && cached.analysis.peaks) || [], diff);
     // Full arranged note list takes precedence: it supports add/delete, not just moves.
-    const arranged = cached.arranged && cached.arranged[String(diff)];
+    // noChord mode always regenerates from peaks so flattening applies.
+    const arranged = state.noChord ? null : (cached.arranged && cached.arranged[String(diff)]);
     if (Array.isArray(arranged) && arranged.length) {
       const custom = arranged.map((n, i) => ({ ...n, id: i, state: 'pending', mashed: false }));
       return { notes: custom, ripples };
